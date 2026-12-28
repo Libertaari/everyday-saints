@@ -1,21 +1,27 @@
 export async function onRequestGet(context) {
 
-  const apiKey = context.env.YOUTUBE_API_KEY;
-
-  if (!apiKey) {
-    return jsonResponse({
-      success: false,
-      error: "YOUTUBE_API_KEY is not available."
-    }, 500);
-  }
-
+  let stage = "configuration";
   try {
+    const apiKey = context.env.YOUTUBE_API_KEY;
+    if (!apiKey) {
+      return jsonResponse({
+        success: false,
+        error: "Feed configuration unavailable."
+      }, 500);
+    }
+
+    // Keep credentials out of URLs and never forward them across redirects.
+    const youtubeOptions = {
+      headers: { "X-Goog-Api-Key": apiKey },
+      redirect: "error"
+    };
 
     // ============================================================
     // STEP 1:
     // Read our source registry
     // ============================================================
 
+    stage = "registry";
     const registryUrl =
       new URL("/20sources.json", context.request.url);
 
@@ -63,23 +69,20 @@ export async function onRequestGet(context) {
     // so all 20 can be handled together.
     // ============================================================
 
+    stage = "channels";
     const channelsUrl =
       "https://www.googleapis.com/youtube/v3/channels" +
       "?part=snippet,contentDetails" +
-      "&id=" + encodeURIComponent(channelIds.join(",")) +
-      "&key=" + encodeURIComponent(apiKey);
+      "&id=" + encodeURIComponent(channelIds.join(","));
 
     const channelsResponse =
-      await fetch(channelsUrl);
-
-    const channelsData =
-      await channelsResponse.json();
+      await fetch(channelsUrl, youtubeOptions);
 
     if (!channelsResponse.ok) {
       return jsonResponse({
         success: false,
         error: "Could not retrieve YouTube channels.",
-        youtube: channelsData
+        status: channelsResponse.status
       }, channelsResponse.status);
     }
 
@@ -89,6 +92,7 @@ export async function onRequestGet(context) {
     // Match returned YouTube channels to our registry.
     // ============================================================
 
+    const channelsData = await channelsResponse.json();
     const sourceMap = {};
 
     for (const source of youtubeSources) {
@@ -101,6 +105,7 @@ export async function onRequestGet(context) {
     // Retrieve fifteen newest uploads from EACH channel.
     // ============================================================
 
+    stage = "playlistItems";
     const playlistRequests =
       channelsData.items.map(async channel => {
 
@@ -118,22 +123,16 @@ export async function onRequestGet(context) {
           "?part=snippet,contentDetails" +
           "&playlistId=" +
           encodeURIComponent(uploadsPlaylistId) +
-          "&maxResults=15" +
-          "&key=" +
-          encodeURIComponent(apiKey);
+          "&maxResults=15";
 
         const response =
-          await fetch(playlistUrl);
-
-        const data =
-          await response.json();
+          await fetch(playlistUrl, youtubeOptions);
 
         if (!response.ok) {
-          throw new Error(
-            "Could not retrieve uploads for " +
-            (channel.snippet?.title || channel.id)
-          );
+          throw new Error("YouTube request failed");
         }
+
+        const data = await response.json();
 
         return (data.items || []).map(item => ({
           channelId: channel.id,
@@ -194,6 +193,7 @@ export async function onRequestGet(context) {
     const videoIdChunks =
       chunkArray(videoIds, 50);
 
+    stage = "videos";
     const videoDetailRequests =
       videoIdChunks.map(async chunk => {
 
@@ -201,21 +201,16 @@ export async function onRequestGet(context) {
           "https://www.googleapis.com/youtube/v3/videos" +
           "?part=contentDetails" +
           "&id=" +
-          encodeURIComponent(chunk.join(",")) +
-          "&key=" +
-          encodeURIComponent(apiKey);
+          encodeURIComponent(chunk.join(","));
 
         const response =
-          await fetch(videosUrl);
-
-        const data =
-          await response.json();
+          await fetch(videosUrl, youtubeOptions);
 
         if (!response.ok) {
-          throw new Error(
-            "Could not retrieve video details."
-          );
+          throw new Error("YouTube request failed");
         }
+
+        const data = await response.json();
 
         return data.items || [];
       });
@@ -233,6 +228,7 @@ export async function onRequestGet(context) {
     // Video ID -> duration lookup
     // ============================================================
 
+    stage = "formatting";
     const durationMap = {};
 
     for (const video of videoDetails) {
@@ -364,12 +360,13 @@ export async function onRequestGet(context) {
     });
 
 
-  } catch (error) {
+  } catch {
+    // Only expose a locally assigned stage, never exception or upstream data.
 
     return jsonResponse({
       success: false,
-      error: "20 Source Test failed.",
-      detail: error.message
+      error: "Feed request failed.",
+      detail: stage
     }, 500);
   }
 }
