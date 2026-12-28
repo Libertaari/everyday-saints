@@ -1,5 +1,5 @@
 {
-  "name": "everyday-saints-forms-mailer",
+  "name": "esaints-contact-mailer",
   "main": "index.mjs",
   "compatibility_date": "2026-12-27",
   "workers_dev": false,

@@ -15,7 +15,7 @@ function validEmail(value) {
     !value.startsWith('.') && !value.includes('..') && !value.includes('.@') && value.split('@')[0].length<=64;
 }
 export function validateSubmission(value, action) {
-  if (!value || typeof value!=='object' || Array.isArray(value)) return null;
+  if (!['contact','testimony'].includes(action) || !value || typeof value!=='object' || Array.isArray(value)) return null;
   const {email,subject,message,token,category,displayName,consent}=value;
   if (!validEmail(email) || typeof subject!=='string' || !subject.trim() || subject.length>limits.subject || headerControls.test(subject) ||
       typeof message!=='string' || !message.trim() || message.length>limits[action] || bodyControls.test(message) ||
@@ -70,7 +70,7 @@ export async function handleForm(request,env,verifyFetch=fetch) {
   if(!submission) return error('Please check all required fields and try again.',400);
   try {
     const response=await verifyFetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
-      method:'POST',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:submission.token,remoteip:ip})
+      method:'POST',redirect:'error',body:new URLSearchParams({secret:env.TURNSTILE_SECRET,response:submission.token,remoteip:ip})
     });
     const result=await response.json();
     if(!response.ok || result.success!==true || result.hostname!==url.hostname || result.action!==action) return error('Security verification failed. Please try again.',403);
