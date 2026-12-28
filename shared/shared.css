@@ -324,3 +324,75 @@ Extracted from V12 Section 02.9
 /*==================================================================
   END SHARED STYLING
 ==================================================================*/
+
+
+/*==================================================================
+  05. SEARCHME.GAMES HOUSE ADS
+====================================================================
+  The fixed slots are still defined by each page's existing layout.
+  Keep every picture proportional, including on short viewports.
+==================================================================*/
+
+.es-house-ad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-width: 100%;
+  background: #00274c;
+  text-decoration: none;
+}
+
+.es-house-ad picture,
+.es-house-ad img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.es-house-ad img {
+  object-fit: contain;
+}
+
+.es-house-ad:focus-visible {
+  outline: 3px solid #ffcb05;
+  outline-offset: -3px;
+}
+
+#ad-bottom .es-house-ad {
+  width: min(728px, 100%);
+}
+
+#ad-right .es-house-ad {
+  width: 100%;
+}
+
+/* Position below the fixed header and navigation; shrink rather
+   than allowing the bottom banner to obscure the creative. */
+#ad-right.es-house-ad-slot {
+  top: 231px;
+  max-height: max(0px, calc(100vh - 321px));
+  max-height: max(0px, calc(100dvh - 321px));
+}
+
+@media (max-width: 700px), (max-width: 900px) and (orientation: landscape) {
+  #ad-bottom .es-house-ad {
+    width: min(320px, 100%);
+  }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+  #ad-right.es-house-ad-slot {
+    top: 129px;
+    max-height: max(0px, calc(100vh - 179px));
+    max-height: max(0px, calc(100dvh - 179px));
+  }
+}
+
+/* No ads between feed items; leave the house ads in their fixed slots. */
+#feed .in-feed-ad {
+  display: none;
+}
+
