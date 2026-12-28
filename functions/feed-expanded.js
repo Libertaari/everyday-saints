@@ -18,6 +18,7 @@ export async function onRequestGet(context) {
   cacheUrl.searchParams.set("batch", String(batch));
   const cacheKey = new Request(cacheUrl);
   let stage = "registry";
+  let upstreamStatus;
 
   try {
     const registry = await context.env.ASSETS.fetch(new URL("/youtube-sources.json", requestUrl));
@@ -46,9 +47,13 @@ export async function onRequestGet(context) {
       url.search = new URLSearchParams(params).toString();
       const response = await fetch(url, {
         headers: {"X-Goog-Api-Key": apiKey},
-        redirect: "error"
+        // Do not follow redirects, including on older Workers compatibility dates.
+        redirect: "manual"
       });
-      if (!response.ok) throw new Error("YouTube request failed");
+      if (!response.ok) {
+        upstreamStatus = response.status;
+        throw new Error("YouTube request failed");
+      }
       return (await response.json()).items || [];
     };
 
@@ -123,7 +128,8 @@ export async function onRequestGet(context) {
     return result;
   } catch {
     // Never expose keys, upstream payloads, exception messages, or request URLs.
-    return json({success: false, error: "Feed request failed.", detail: stage}, 500);
+    return json({success: false, error: "Feed request failed.", detail: stage,
+      ...(Number.isInteger(upstreamStatus) ? {status: upstreamStatus} : {})}, 500);
   }
 }
 
