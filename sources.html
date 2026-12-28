@@ -13,7 +13,7 @@ The Sources page identifies the content creators, channels,
 and other sources represented on Everyday Saints.
 
 The directory is generated from the existing root-level
-20sources.json file.
+youtube-sources.json file.
 
 The page does not retrieve or process homepage video feeds.
 
@@ -41,7 +41,7 @@ IMPLEMENTED:
 
 DEPENDENCIES:
 
-- Root-level 20sources.json.
+- Root-level youtube-sources.json.
 - Homepage handling for incoming Search requests.
 
 ====================================================================
@@ -364,7 +364,7 @@ main {
   SOURCES DIRECTORY
 ====================================================================
 
-The directory uses the existing 20sources.json registry.
+The directory uses the existing youtube-sources.json registry.
 
 Each source receives a card containing:
 - Source name
@@ -935,7 +935,7 @@ Future:
 ====================================================================
 V12 - Sources Directory
 
-The directory is generated from /20sources.json by Section 07.
+The directory is generated from /youtube-sources.json by Section 07.
 ==================================================================-->
 
 <main id="main-content">
@@ -1133,7 +1133,7 @@ if (additionalSearchInput) {
 // 07. SOURCES DIRECTORY SYSTEM
 //##################################################################
 //
-// Loads the existing root-level /20sources.json registry.
+// Loads the existing root-level /youtube-sources.json registry.
 //
 // Builds an alphabetical directory of source cards.
 //
@@ -1145,7 +1145,7 @@ if (additionalSearchInput) {
 // 07.1 SOURCES JSON CONFIGURATION
 //==================================================================
 
-const sourcesRegistryUrl = "/20sources.json";
+const sourcesRegistryUrl = "/youtube-sources.json";
 
 //==================================================================
 // 07.2 LOAD SOURCES DATA

@@ -1,0 +1,32 @@
+/* Shared ES form styling. Inherits the existing Everyday Saints color theme. */
+.testimony-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }
+.testimony-heading h1 { margin:0; }
+.es-form-button { border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:8px; padding:12px 20px; line-height:1.3; font-family:inherit; font-size:16px; font-weight:600; cursor:pointer; min-height:44px; }
+.es-form-button:disabled { opacity:.6; cursor:not-allowed; }
+.es-form-button:focus-visible,.es-close-button:focus-visible,.es-form input:focus-visible,.es-form textarea:focus-visible,.es-form select:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.es-form { display:grid; gap:15px; max-width:690px; }
+.es-form-field { display:grid; gap:6px; font-weight:600; }
+.es-form-field input,.es-form-field select,.es-form-field textarea { box-sizing:border-box; width:100%; padding:11px 12px; background:#fff; border:1px solid #abb4bb; border-radius:7px; color:var(--text); font:inherit; font-size:16px; font-weight:400; }
+.es-form-field textarea { resize:vertical; min-height:140px; }
+.es-form-check { display:flex; align-items:flex-start; gap:9px; line-height:1.5; }
+.es-form-check input { margin-top:4px; flex:none; width:18px; height:18px; accent-color:var(--accent); }
+.es-form-help,.es-form-status,.es-form-fallback { color:var(--muted); font-size:14px!important; line-height:1.5!important; margin:0!important; }
+.es-form-fallback { padding-top:18px; }
+.es-form-status[data-error="true"] { color:#8a2424; }
+.es-form .es-form-button { justify-self:start; }
+.es-form-verification { min-width:0; overflow:hidden; }
+.es-form-dialog { box-sizing:border-box; border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:14px; padding:24px; width:min(650px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; box-shadow:0 20px 70px #0005; }
+.es-form-dialog::backdrop { background:rgba(12,23,34,.72); }
+.es-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:12px; }
+.es-dialog-header h2 { margin:0!important; font-size:24px; }
+.es-close-button { flex:none; width:44px; height:44px; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:27px; cursor:pointer; }
+.es-testimony { border-top:1px solid var(--border); padding:20px 0; overflow-wrap:anywhere; }
+.es-testimony h2 { margin:0 0 10px; }
+.es-testimony-byline { color:var(--muted); font-style:italic; }
+.es-testimony-body { white-space:pre-wrap; }
+@media(max-width:480px) {
+  .testimony-heading .es-form-button { width:100%; }
+  .es-form-dialog { padding:16px; }
+  .es-dialog-header h2 { font-size:21px; }
+  .es-form .es-form-button { justify-self:stretch; }
+}
