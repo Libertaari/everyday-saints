@@ -13,7 +13,8 @@ export async function onRequestGet(context) {
     // Keep credentials out of URLs and never forward them across redirects.
     const youtubeOptions = {
       headers: { "X-Goog-Api-Key": apiKey },
-      redirect: "error"
+      // Compatible with older Workers dates; non-OK responses (including 3xx) are rejected.
+      redirect: "manual"
     };
 
     // ============================================================
@@ -83,7 +84,7 @@ export async function onRequestGet(context) {
         success: false,
         error: "Could not retrieve YouTube channels.",
         status: channelsResponse.status
-      }, channelsResponse.status);
+      }, channelsResponse.status >= 300 && channelsResponse.status < 400 ? 502 : channelsResponse.status);
     }
 
 

@@ -21,7 +21,7 @@ test("registry schema, count, unique IDs and RSS URLs", () => {
   }
 });
 
-function setup(t, {fail = false, secret = token, empty = false} = {}) {
+function setup(t, {fail = false, secret = token, empty = false, redirect = false} = {}) {
   const cache = new Map();
   const calls = [];
   let inFlight = 0, maxInFlight = 0;
@@ -29,12 +29,13 @@ function setup(t, {fail = false, secret = token, empty = false} = {}) {
     assert.equal(url.origin, "https://www.googleapis.com");
     assert.equal(url.searchParams.has("key"), false);
     assert.equal(opts.headers["X-Goog-Api-Key"], token);
-    assert.equal(opts.redirect, "error");
+    assert.equal(opts.redirect, "manual");
     calls.push(url);
     inFlight++;
     maxInFlight = Math.max(maxInFlight, inFlight);
     await new Promise(r => setImmediate(r));
     inFlight--;
+    if (redirect) return new Response(null, {status: 302, headers: {Location: "https://private.invalid/" + token}});
     if (fail) return new Response("upstream secret " + token, {status: 403});
     const endpoint = url.pathname.split("/").at(-1);
     if (endpoint === "channels") return Response.json({
@@ -151,4 +152,15 @@ test("homepage combines all batches in chronological order, deduplicates and sho
   assert.equal(context.allFeedItems.at(-1).videoId, "duplicate");
   assert.equal(notices.length, 1);
   assert.equal(context.rendered.length, 10);
+});
+
+
+test("manual redirects are rejected on the first call and do not expose the destination", async t => {
+  const fixture=setup(t,{redirect:true});
+  const response=await fixture.run(0);
+  assert.equal(response.status,500);
+  const body=await response.json();
+  assert.deepEqual(body,{success:false,error:"Feed request failed.",detail:"channels",status:302});
+  assert.equal(fixture.calls.length,1);
+  assert.doesNotMatch(JSON.stringify(body),/private\.invalid|mock-only-token/);
 });

@@ -48,7 +48,7 @@ async function run(t, overrides = {}, token = key) {
   for (const {url, options} of calls) {
     assert.equal(url.origin, "https://www.googleapis.com");
     assert.ok(!url.href.includes(key) && !url.searchParams.has("key"));
-    assert.deepEqual(options, {headers: {"X-Goog-Api-Key": key}, redirect: "error"});
+    assert.deepEqual(options, {headers: {"X-Goog-Api-Key": key}, redirect: "manual"});
   }
   return {body, status: response.status, calls};
 }
@@ -105,3 +105,12 @@ for (const stage of Object.keys(fixtures)) {
     });
   }
 }
+
+
+test("manual redirects are rejected without following Location or exposing credentials", async t => {
+  const {body,status,calls}=await run(t,{channels:()=>new Response(null,{status:302,headers:{Location:sensitive}})});
+  assert.equal(status,502);
+  assert.equal(body.success,false);
+  assert.equal(body.status,302);
+  assert.equal(calls.length,1);
+});
