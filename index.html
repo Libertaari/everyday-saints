@@ -2060,27 +2060,57 @@ async function loadFeed() {
 
   try {
 
-    const response =
-      await fetch("/feed");
-
-    if (!response.ok) {
-      throw new Error(
-        "Could not retrieve ES feed."
-      );
+    // Retrieve the same registry in bounded batches. Merge all
+    // successful batches before sorting and rendering the feed.
+    async function getBatch(batch) {
+      const response = await fetch("/feed-expanded?batch=" + batch);
+      if (!response.ok) throw new Error("Could not retrieve ES feed batch.");
+      const result = await response.json();
+      if (!result.success || !Array.isArray(result.videos)) {
+        throw new Error("ES feed batch returned an error.");
+      }
+      return result;
     }
 
-    const data =
-      await response.json();
-
-    if (!data.success) {
-      throw new Error(
-        data.error ||
-        "ES feed returned an error."
+    // The static directory is also the feed's batch manifest. This
+    // allows other batches to load even if batch zero is unavailable.
+    const registryResponse = await fetch("/youtube-sources.json");
+    if (!registryResponse.ok) throw new Error("Could not load source registry.");
+    const registry = await registryResponse.json();
+    if (!Array.isArray(registry)) throw new Error("Invalid source registry.");
+    const channelIds = new Set(registry
+      .filter(source => source?.type === "youtube" && /^UC[A-Za-z0-9_-]{22}$/.test(source.channelId))
+      .map(source => source.channelId));
+    const totalBatches = Math.ceil(channelIds.size / 20);
+    const batches = [];
+    let failedBatches = 0;
+    for (let start = 0; start < totalBatches; start += 3) {
+      const requests = Array.from(
+        { length: Math.min(3, totalBatches - start) },
+        (_, index) => getBatch(start + index)
       );
+      for (const result of await Promise.allSettled(requests)) {
+        if (result.status === "fulfilled") {
+          batches.push(result.value);
+        } else {
+          failedBatches++;
+        }
+      }
+      feed.textContent = "Loading feed… " + (batches.length + failedBatches) + " of " + totalBatches + " batches";
+    }
+
+    if (!batches.length) throw new Error("No feed batches available.");
+    const videosById = new Map();
+    for (const batch of batches) {
+      for (const video of batch.videos) {
+        if (video.videoId && !videosById.has(video.videoId)) {
+          videosById.set(video.videoId, video);
+        }
+      }
     }
 
     allFeedItems =
-      (data.videos || [])
+      [...videosById.values()]
         .map(item => {
 
           const description =
@@ -2132,6 +2162,17 @@ async function loadFeed() {
         displayedCount
       )
     );
+
+    const omittedChannels = batches.reduce(
+      (count, batch) => count + Math.max(0, batch.youtubeSourceCount - batch.returnedChannelCount),
+      0
+    );
+    if (failedBatches || omittedChannels) {
+      const notice = document.createElement("p");
+      notice.setAttribute("role", "status");
+      notice.textContent = "Some sources are temporarily unavailable. Showing available videos.";
+      feed.prepend(notice);
+    }
 
   } catch (error) {
 
