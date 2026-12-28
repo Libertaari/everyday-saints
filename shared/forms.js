@@ -1,18 +1,6 @@
+import {loadTurnstile} from './turnstile-loader.js';
 const fallback = 'Online submissions are temporarily unavailable. Please email contact@esaints.org.';
 const categories = {'question':'Question','source':'Suggest a source','correction':'Correction','feedback':'Feedback','other':'Other'};
-let turnstileLoad;
-function loadTurnstile() {
-  if (globalThis.turnstile) return Promise.resolve(globalThis.turnstile);
-  if (!turnstileLoad) turnstileLoad = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    script.onload = () => globalThis.turnstile?.ready(() => resolve(globalThis.turnstile));
-    script.onerror = () => { script.remove(); turnstileLoad = undefined; reject(new Error('Verification unavailable')); };
-    document.head.append(script);
-  });
-  return turnstileLoad;
-}
 function element(tag, attrs = {}, text) {
   const e = document.createElement(tag);
   for (const [key,value] of Object.entries(attrs)) e.setAttribute(key, value);
