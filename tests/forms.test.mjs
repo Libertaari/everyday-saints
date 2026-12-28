@@ -136,3 +136,51 @@ test('deployment configuration keeps mailer private and isolates its sender and 
   assert.deepEqual(config.ratelimits[0].simple,{limit:5,period:60});
   assert.equal(config.keep_vars,true);
 });
+
+function loaderHarness() {
+  const scope={}, scripts=[];
+  const doc={createElement:()=>({remove(){this.removed=true;}}),head:{append(script){scripts.push(script);}}};
+  return {scope,doc,scripts};
+}
+test('async Turnstile loader waits for the explicit onload callback, never ready()',async()=>{
+  const {createTurnstileLoader}=await import('../shared/turnstile-loader.js');
+  const {scope,doc,scripts}=loaderHarness();
+  const load=createTurnstileLoader(scope,doc,1000);
+  const p=load();
+  assert.equal(load(),p);
+  assert.equal(scripts.length,1);
+  assert.equal(scripts[0].async,true);
+  const url=new URL(scripts[0].src);
+  assert.equal(url.origin,'https://challenges.cloudflare.com');
+  assert.equal(url.searchParams.get('render'),'explicit');
+  const key=url.searchParams.get('onload');
+  scope.turnstile={render(){},ready(){throw new Error('ready() is incompatible with async script');}};
+  scope[key]();
+  assert.equal(await p,scope.turnstile);
+  assert.equal(scope[key],undefined);
+  assert.equal(await load(),scope.turnstile);
+  assert.equal(scripts.length,1);
+});
+test('async Turnstile loader rejects failed script and permits retry',async()=>{
+  const {createTurnstileLoader}=await import('../shared/turnstile-loader.js');
+  const {scope,doc,scripts}=loaderHarness();
+  const load=createTurnstileLoader(scope,doc,1000);
+  const first=load();
+  scripts[0].onerror();
+  await assert.rejects(first,/Verification unavailable/);
+  assert.equal(scripts[0].removed,true);
+  const second=load();
+  assert.equal(scripts.length,2);
+  const key=new URL(scripts[1].src).searchParams.get('onload');
+  scope.turnstile={render(){}};
+  scope[key]();
+  assert.equal(await second,scope.turnstile);
+});
+test('async Turnstile loader times out instead of spinning forever',async()=>{
+  const {createTurnstileLoader}=await import('../shared/turnstile-loader.js');
+  const {scope,doc,scripts}=loaderHarness();
+  const load=createTurnstileLoader(scope,doc,5);
+  await assert.rejects(load(),/Verification timed out/);
+  assert.equal(scripts[0].removed,true);
+  assert.equal(scope[new URL(scripts[0].src).searchParams.get('onload')],undefined);
+});
