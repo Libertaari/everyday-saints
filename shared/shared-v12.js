@@ -26,8 +26,8 @@
 //
 // The shared stylesheet must be linked in the page's head.
 //
-// The title, branding, rotating logo, advertisements,
-// and page-specific functionality remain independent.
+// The title, branding, rotating logo and page-specific functionality
+// remain independent; the existing fixed ad slots share house artwork.
 //
 //##################################################################
 
@@ -161,6 +161,67 @@ function initializeSharedNavigation() {
 
 
 //==================================================================
+// 03.0 SEARCHME.GAMES HOUSE ADVERTISING
+//==================================================================
+//
+// Preserve the existing fixed slots. Browser media selection switches
+// artwork at exactly the same breakpoints as the page layouts.
+// Keep the links direct and independent of the feed and mail services.
+//
+//==================================================================
+
+function initializeHouseAds() {
+  const placements = [
+    {
+      id: "ad-bottom",
+      mobileMedia: "(max-width: 700px), (max-width: 900px) and (orientation: landscape)",
+      desktop: "/images/ads/sm-bottom-desktop.png",
+      mobile: "/images/ads/sm-bottom-mobile.png",
+      width: 728,
+      height: 90
+    },
+    {
+      id: "ad-right",
+      mobileMedia: "(max-width: 900px) and (orientation: landscape)",
+      desktop: "/images/ads/sm-side-desktop.png",
+      mobile: "/images/ads/sm-side-mobile.png",
+      width: 160,
+      height: 600
+    }
+  ];
+
+  for (const placement of placements) {
+    const slot = document.getElementById(placement.id);
+    if (!slot || slot.querySelector(".es-house-ad")) continue;
+
+    const link = document.createElement("a");
+    link.className = "es-house-ad";
+    link.href = "https://searchme.games/";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.referrerPolicy = "no-referrer";
+    link.setAttribute("aria-label", "SearchMe.games — free word search games. Opens in a new tab.");
+
+    const picture = document.createElement("picture");
+    const mobile = document.createElement("source");
+    mobile.media = placement.mobileMedia;
+    mobile.srcset = placement.mobile;
+
+    const image = document.createElement("img");
+    image.src = placement.desktop;
+    image.alt = "SearchMe.games. Free word search games. Play free.";
+    image.width = placement.width;
+    image.height = placement.height;
+
+    picture.append(mobile, image);
+    link.append(picture);
+    slot.replaceChildren(link);
+    slot.classList.add("es-house-ad-slot");
+  }
+}
+
+
+//==================================================================
 // 03. INITIALIZE SHARED COMPONENTS
 //==================================================================
 //
@@ -172,6 +233,9 @@ function initializeSharedNavigation() {
 //==================================================================
 
 async function initializeSharedComponents() {
+
+  // Ads must not depend on navigation or API availability.
+  initializeHouseAds();
 
   const navigationLoaded =
     await loadSharedComponent(
@@ -213,3 +277,4 @@ if (document.readyState === "loading") {
 //==================================================================
 // END SHARED SYSTEM
 //==================================================================
+
