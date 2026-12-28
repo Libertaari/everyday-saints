@@ -62,3 +62,77 @@ test('testimony rejects unbounded name, control characters and oversized body',(
   assert.equal(validateSubmission({...testimony,displayName:'abc\rdef'},'testimony'),null);
   assert.equal(validateSubmission({...testimony,message:'x'.repeat(12001)},'testimony'),null);
 });
+
+test('Pages forwards both configured forms unchanged to the private Worker', async () => {
+  const {onRequest} = await import('../functions/api/[form].js');
+  const {env,sent,verify} = mock();
+  for (const [action,payload] of [['contact',contact],['testimony',testimony]]) {
+    const service = {FORMS_MAILER:{fetch:async req => {
+      assert.equal(new URL(req.url).hostname,'preview.example.org');
+      return handleForm(req,env,verify(action));
+    }}};
+    const get = await onRequest({request:new Request(origin+'/api/'+action),env:service});
+    assert.deepEqual(await get.json(),{siteKey:'public-test-key'});
+    assert.equal(get.headers.get('cache-control'),'no-store');
+    const post = await onRequest({request:request(action,payload),env:service});
+    assert.deepEqual(await post.json(),{sent:true});
+  }
+  assert.equal(sent.length,2);
+});
+test('Pages rejects unknown routes, query strings, and unsupported methods before forwarding', async () => {
+  const {onRequest} = await import('../functions/api/[form].js');
+  let calls = 0;
+  const env={FORMS_MAILER:{fetch:async()=>{calls++;return Response.json({sent:true});}}};
+  for(const path of ['/api/other','/api/contact?unexpected=1','/api/testimony/']) {
+    assert.equal((await onRequest({request:new Request(origin+path),env})).status,404);
+  }
+  const r=await onRequest({request:new Request(origin+'/api/contact',{method:'PUT'}),env});
+  assert.equal(r.status,405);
+  assert.equal(r.headers.get('allow'),'GET, POST');
+  assert.equal(calls,0);
+});
+test('Pages fails closed when its binding is missing or throws', async () => {
+  const {onRequest} = await import('../functions/api/[form].js');
+  for (const env of [{},{FORMS_MAILER:{fetch:async()=>{throw new Error('private backend details');}}}]) {
+    for (const req of [new Request(origin+'/api/contact'),request('testimony',testimony)]) {
+      const r = await onRequest({request:req,env});
+      assert.equal(r.status,503);
+      assert.equal(r.headers.get('cache-control'),'no-store');
+      assert.match((await r.json()).error,/contact@esaints\.org/);
+    }
+  }
+});
+test('private Worker rejects missing client IP and failed rate limiter',async()=>{
+  const {env,sent,verify}=mock();
+  const noIP=request('contact',contact);
+  noIP.headers.delete('CF-Connecting-IP');
+  assert.equal((await handleForm(noIP,env,verify('contact'))).status,503);
+  env.FORMS_RATE_LIMITER.limit=async()=>{throw new Error('private limiter details');};
+  assert.equal((await handleForm(request('contact',contact),env,verify('contact'))).status,503);
+  assert.equal(sent.length,0);
+});
+test('Turnstile is called with fixed endpoint and refuses redirects', async()=>{
+  const {env,sent}=mock();
+  let call;
+  const response=await handleForm(request('contact',contact),env,async(url,init)=>{
+    call={url,init};
+    return new Response(null,{status:302,headers:{Location:'https://other.example.org'}});
+  });
+  assert.equal(call.url,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+  assert.equal(call.init.redirect,'error');
+  assert.equal(call.init.body.get('response'),'token');
+  assert.equal(response.status,403);
+  assert.equal(sent.length,0);
+});
+test('deployment configuration keeps mailer private and isolates its sender and rate limit', async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const config=JSON.parse((await readFile(new URL('../workers/forms-mailer/wrangler.jsonc',import.meta.url),'utf8')).replace(/^\s*\/\/.*$/gm,''));
+  assert.equal(config.name,'esaints-contact-mailer');
+  assert.equal(config.main,'index.mjs');
+  assert.equal(config.workers_dev,false);
+  assert.equal(config.preview_urls,false);
+  assert.deepEqual(config.send_email,[{name:'EMAIL',allowed_sender_addresses:['forms@esaints.org']}]);
+  assert.equal(config.ratelimits[0].namespace_id,'77115002');
+  assert.deepEqual(config.ratelimits[0].simple,{limit:5,period:60});
+  assert.equal(config.keep_vars,true);
+});
